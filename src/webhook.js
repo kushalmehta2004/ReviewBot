@@ -1,5 +1,6 @@
 const express = require("express");
 const { validateWebhookSignature } = require("./utils/signature");
+const { runReviewPipeline } = require("./pipeline");
 
 const router = express.Router();
 const PR_ACTIONS = new Set(["opened", "synchronize", "reopened"]);
@@ -20,6 +21,15 @@ router.post("/", (req, res) => {
     const repoName = repository?.full_name || "unknown-repo";
     const prNumber = pullRequest?.number || "unknown";
     console.log(`PR event received: ${repoName} PR #${prNumber} - ${action}`);
+
+    try {
+      runReviewPipeline(req.body).catch((error) => {
+        console.error("Review pipeline error:", error);
+      });
+    } catch (error) {
+      console.error("Failed to start review pipeline:", error);
+    }
+
     return res.status(200).json({ received: true });
   }
 
